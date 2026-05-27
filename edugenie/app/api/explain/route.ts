@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTranscript } from '@/lib/transcript';
 import { generateResponse, detectLanguage } from '@/lib/openai';
+import { getErrorMessage } from '@/lib/errors';
 
 export async function POST(request: NextRequest) {
   try {
@@ -41,7 +42,7 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     return NextResponse.json(
-      { success: false, error: `Explanation generation failed: ${error}` },
+      { success: false, error: `Explanation generation failed: ${getErrorMessage(error)}` },
       { status: 500 }
     );
   }

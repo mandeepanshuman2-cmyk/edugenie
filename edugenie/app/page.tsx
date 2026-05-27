@@ -2,7 +2,10 @@
 
 import { useState } from 'react';
 import { StarBackground } from '@/components/StarBackground';
+import { YouTubePlayer } from '@/components/YouTubePlayer';
+import { TranscriptViewer } from '@/components/TranscriptViewer';
 import type { QuizQuestion } from '@/lib/types';
+import type { TimestampedTranscript } from '@/lib/transcript';
 
 type TabType =
   | 'chat'
@@ -11,7 +14,8 @@ type TabType =
   | 'quiz'
   | 'revision'
   | 'roadmap'
-  | 'weakTopics';
+  | 'weakTopics'
+  | 'transcript';
 
 type Feature = {
   id: TabType;
@@ -71,9 +75,44 @@ const features: Feature[] = [
     description: 'Find gaps and improvement recommendations.',
     action: 'Analyze',
   },
+  {
+    id: 'transcript',
+    label: 'Transcript',
+    icon: 'T',
+    description: 'Real-time transcript with timestamps and video seek.',
+    action: 'View',
+  },
 ];
 
 export default function Home() {
+  // Helper function inside component
+  const getVideoId = (url: string): string => {
+    const trimmed = url.trim();
+    if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
+
+    try {
+      const urlObj = new URL(trimmed);
+      const host = urlObj.hostname.replace(/^www\./, '');
+
+      if (host === 'youtu.be') {
+        return urlObj.pathname.split('/').filter(Boolean)[0] || '';
+      }
+
+      if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'music.youtube.com') {
+        const watchId = urlObj.searchParams.get('v');
+        if (watchId) return watchId;
+
+        const [kind, id] = urlObj.pathname.split('/').filter(Boolean);
+        if (['embed', 'shorts', 'live'].includes(kind) && id) {
+          return id;
+        }
+      }
+
+      return '';
+    } catch (error) {
+      return trimmed.match(/(?:v=|youtu\.be\/|embed\/|shorts\/|live\/)([a-zA-Z0-9_-]{11})/)?.[1] || '';
+    }
+  };
   const [videoUrl, setVideoUrl] = useState('');
   const [activeTab, setActiveTab] = useState<TabType>('chat');
   const [input, setInput] = useState('');
@@ -81,8 +120,16 @@ export default function Home() {
   const [result, setResult] = useState<any>(null);
   const [quizAnswers, setQuizAnswers] = useState<Record<number, string>>({});
   const [quizSubmitted, setQuizSubmitted] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [seekTime, setSeekTime] = useState<number | undefined>(undefined);
+  const [transcriptData, setTranscriptData] = useState<TimestampedTranscript | null>(null);
 
   const activeFeature = features.find((feature) => feature.id === activeTab) || features[0];
+
+  const handleTranscriptSeek = (time: number) => {
+    setCurrentTime(time);
+    setSeekTime(time);
+  };
 
   const handleGenerate = async () => {
     if (!videoUrl.trim()) {
@@ -134,6 +181,9 @@ export default function Home() {
         case 'weakTopics':
           endpoint = '/api/weakTopics';
           break;
+        case 'transcript':
+          endpoint = '/api/transcript';
+          break;
       }
 
       const response = await fetch(endpoint, {
@@ -144,6 +194,11 @@ export default function Home() {
 
       const data = await response.json();
       setResult(data);
+      
+      // Handle transcript data separately
+      if (activeTab === 'transcript' && data.success) {
+        setTranscriptData(data.data);
+      }
     } catch (error) {
       setResult({ success: false, error: `Error: ${error}` });
     } finally {
@@ -174,6 +229,7 @@ export default function Home() {
     if (activeTab === 'chat') return 'Ask any question about the lecture...';
     if (activeTab === 'explain') return 'Enter a concept like binary search...';
     if (activeTab === 'quiz') return 'Enter topic or leave blank for full lecture...';
+    if (activeTab === 'transcript') return 'No extra input needed';
     return '';
   };
 
@@ -244,6 +300,20 @@ export default function Home() {
             <SectionList title="Weak Topics" items={result.data?.analysis?.weakTopics} />
             <SectionList title="Recommendations" items={result.data?.analysis?.recommendations} />
           </Panel>
+        );
+      case 'transcript':
+        return transcriptData ? (
+          <div className="space-y-4">
+            <TranscriptViewer 
+              items={transcriptData.items} 
+              currentTime={currentTime}
+              onSeek={handleTranscriptSeek}
+            />
+          </div>
+        ) : (
+          <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-6 text-slate-400">
+            Loading transcript...
+          </div>
         );
       default:
         return null;
@@ -540,9 +610,15 @@ export default function Home() {
                 </div>
               )}
 
-              {!['chat', 'explain', 'quiz'].includes(activeTab) && (
+              {!['chat', 'explain', 'quiz', 'transcript'].includes(activeTab) && (
                 <div className="mt-5 rounded-xl border border-white/10 bg-slate-950/35 p-4 text-sm text-slate-400">
                   This tool only needs the YouTube lecture URL.
+                </div>
+              )}
+
+              {activeTab === 'transcript' && (
+                <div className="mt-5 rounded-xl border border-sky-400/20 bg-sky-500/10 p-4 text-sm text-sky-200">
+                  The video player and real-time transcript will appear below once you generate.
                 </div>
               )}
 
@@ -561,18 +637,53 @@ export default function Home() {
               </div>
             </div>
 
-            <div className="min-h-[420px] rounded-2xl border border-violet-500/15 bg-white/[0.03] p-5">
-              <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-[0.2em] text-slate-500">Output</p>
-                  <h2 className="mt-1 text-xl font-black text-white">{activeFeature.label} Result</h2>
+            {activeTab === 'transcript' ? (
+              <div className="space-y-5">
+                {/* Video Player Section */}
+                {transcriptData && videoUrl && (
+                  <div className="rounded-2xl border border-violet-500/15 bg-white/[0.03] p-5">
+                    <div className="mb-4">
+                      <p className="text-xs font-bold uppercase tracking-[0.2em] text-slate-500">Video Player</p>
+                      <h2 className="mt-1 text-lg font-black text-white">Now Playing</h2>
+                    </div>
+                    {getVideoId(videoUrl) ? (
+                      <YouTubePlayer
+                        videoId={getVideoId(videoUrl)}
+                        onTimeUpdate={setCurrentTime}
+                        seekTime={seekTime}
+                        height="400"
+                      />
+                    ) : (
+                      <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-6 text-slate-400">
+                        Invalid YouTube URL
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Transcript Section */}
+                <div className="rounded-2xl border border-violet-500/15 bg-white/[0.03] p-5">
+                  <div className="mb-4">
+                    <p className="text-xs font-bold uppercase tracking-[0.2em] text-slate-500">Transcript</p>
+                    <h2 className="mt-1 text-lg font-black text-white">Real-time Transcript</h2>
+                  </div>
+                  {renderResult()}
                 </div>
-                <p className="rounded-full border border-violet-400/20 bg-violet-500/10 px-3 py-1 text-xs text-violet-200">
-                  {loading ? 'AI is working' : 'Ready'}
-                </p>
               </div>
-              {renderResult()}
-            </div>
+            ) : (
+              <div className="min-h-[420px] rounded-2xl border border-violet-500/15 bg-white/[0.03] p-5">
+                <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-[0.2em] text-slate-500">Output</p>
+                    <h2 className="mt-1 text-xl font-black text-white">{activeFeature.label} Result</h2>
+                  </div>
+                  <p className="rounded-full border border-violet-400/20 bg-violet-500/10 px-3 py-1 text-xs text-violet-200">
+                    {loading ? 'AI is working' : 'Ready'}
+                  </p>
+                </div>
+                {renderResult()}
+              </div>
+            )}
           </section>
 
           <section className="mt-5 grid gap-5 xl:grid-cols-3">

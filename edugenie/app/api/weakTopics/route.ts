@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getTranscript } from '@/lib/transcript';
 import { generateResponse, detectLanguage } from '@/lib/openai';
 import { WeakTopicResponse } from '@/lib/types';
+import { getErrorMessage } from '@/lib/errors';
 
 export async function POST(request: NextRequest) {
   try {
@@ -66,7 +67,7 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     return NextResponse.json(
-      { success: false, error: `Weak topics analysis failed: ${error}` },
+      { success: false, error: `Weak topics analysis failed: ${getErrorMessage(error)}` },
       { status: 500 }
     );
   }

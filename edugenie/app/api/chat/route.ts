@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTranscript } from '@/lib/transcript';
 import { generateResponse, detectLanguage } from '@/lib/openai';
+import { getErrorMessage } from '@/lib/errors';
 
 export async function POST(request: NextRequest) {
   try {
@@ -36,7 +37,7 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     return NextResponse.json(
-      { success: false, error: `Chat failed: ${error}` },
+      { success: false, error: `Chat failed: ${getErrorMessage(error)}` },
       { status: 500 }
     );
   }
