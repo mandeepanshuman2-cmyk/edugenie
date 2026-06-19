@@ -4,6 +4,8 @@ import { generateResponse, detectLanguage } from '@/lib/openai';
 import { QuizResponse } from '@/lib/types';
 import { getErrorMessage } from '@/lib/errors';
 
+export const maxDuration = 30;
+
 export async function POST(request: NextRequest) {
   try {
     const { videoUrl, topic, language = 'english', fullLecture = false } =

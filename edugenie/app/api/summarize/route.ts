@@ -3,6 +3,8 @@ import { getTranscript } from '@/lib/transcript';
 import { generateResponse, detectLanguage } from '@/lib/openai';
 import { getErrorMessage } from '@/lib/errors';
 
+export const maxDuration = 30;
+
 export async function POST(request: NextRequest) {
   try {
     const { videoUrl, language = 'english' } = await request.json();

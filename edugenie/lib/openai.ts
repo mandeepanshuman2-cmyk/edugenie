@@ -1,7 +1,7 @@
 const GROQ_API_KEY = process.env.GROQ_API_KEY;
-const GROQ_MODEL = process.env.GROQ_MODEL || 'meta-llama/llama-4-scout-17b-16e-instruct';
+const GROQ_MODEL = process.env.GROQ_MODEL || 'llama-3.3-70b-versatile';
 const GROQ_API_URL = 'https://api.groq.com/openai/v1/chat/completions';
-const MAX_TRANSCRIPT_CHARS = 10000;
+const MAX_TRANSCRIPT_CHARS = 12000;
 const FETCH_TIMEOUT_MS = 25000; // 25s — fail before Vercel's function timeout
 
 function getGroqApiKey(): string {
